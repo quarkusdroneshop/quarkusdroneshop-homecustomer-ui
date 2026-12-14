@@ -1,4 +1,4 @@
-site_name: 'Homeoffice UI'
+site_name: 'Homecustomer UI'
 docs_dir: docs
 nav:
   - ホーム: index.md
