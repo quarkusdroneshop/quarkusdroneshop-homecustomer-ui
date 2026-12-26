@@ -1,79 +1,65 @@
-# homeoffice-ui
+# quarkusdroneshop-homecustomer-ui
 
-React + TypeScript 製のホームオフィスダッシュボード。`homeoffice-backend` の GraphQL API からデータを取得し、売上チャート・注文ボード・在庫アラートなどを表示します。
+顧客プロファイル (Customer 360) を表示する画面です。React + TypeScript (PatternFly) 製で、C サイトで動きます。
+データは `quarkusdroneshop-homeoffice` の GraphQL API から取得します。参照だけで、更新はしません。
 
-## 画面構成
+## 画面
 
-| ページ | パス | 説明 |
-|---|---|---|
-| Dashboard | `/` | 売上チャート群・在庫アラート・平均処理時間 |
-| OrderBoard | `/orderboard` | 直近4時間のライブ注文 (Kanban: IN_QUEUE / IN_PROGRESS / FULFILLED) |
-| Settings | `/settings` | GraphQL エンドポイント等の設定表示 |
-| Support | `/support` | サポート情報 |
+画面は `/` の 1 つです。10 秒ごとに読み直します。
 
-### Dashboard コンポーネント
+| 表示 | 内容 |
+|---|---|
+| 集計 | 顧客数、累計注文数、会員 (ID あり) の数、最終注文の日時 |
+| 顧客一覧 | 顧客、会員ID、直近の店舗、最終注文、累計注文数。氏名・会員ID・店舗・注文ID で絞り込めます |
+| 顧客分析 (行を選ぶと開く) | 購入回数、初回と直近の購入、平均購入間隔、購入額、店舗別と品目別の内訳、購入履歴 |
 
-- **StoreSalesChart** – 店舗別売上 (棒グラフ)
-- **ItemSalesChart** – 商品別売上 (棒グラフ)
-- **ItemSalesTrendsChart** – 商品別日別売上推移 (折れ線グラフ)
-- **AverageOrderTimeChart** – 平均注文処理時間 (P50/P95/P99)
-- **InventoryAlert** – 在庫切れアラート
-- **MockerSwitch** – モック切替スイッチ
+氏名と会員ID は、`homeoffice-backend` が一部を伏せた状態で返します (`customer360(masked: true)`)。
+購入履歴は Customer 360 の更新履歴から復元したもので、品目と金額は注文データが取得できた注文だけに表示します。
 
-## Apollo Client 設定
+## 構成
 
-`src/apolloclient.ts`
-
-```typescript
-const link = new HttpLink({
-  uri: process.env.REACT_APP_GRAPHQL_ENDPOINT,
-  credentials: 'omit',  // cross-origin HTTPS バックエンドに対して必須
-});
+```
+ブラウザ ─ /graphql ─▶ server.js (この画面) ─▶ homeoffice-backend ─▶ Customer 360 データプロダクト
 ```
 
-`credentials: 'omit'` を使用することで、`Access-Control-Allow-Origin: *` のバックエンドと組み合わせて CORS エラーを回避しています。
-
-## ローカル開発
-
-```shell
-npm install
-npm run start:dev
-```
-
-`homeoffice-backend` と PostgreSQL が起動している必要があります。GraphQL エンドポイントは環境変数 `REACT_APP_GRAPHQL_ENDPOINT` で設定します。
-
-```shell
-export REACT_APP_GRAPHQL_ENDPOINT=http://localhost:8080/graphql
-```
-
-## エンドポイント設定スクリプト
-
-`set-endpoint.sh` を使うと、実行中の OpenShift Route から自動的にエンドポイントを設定してビルドできます。
-
-```shell
-bash set-endpoint.sh
-```
-
-## OpenShift デプロイ
-
-```shell
-oc new-app \
-  -n quarkusdroneshop-demo \
-  --name=homeoffice-ui \
-  nodejs:latest~https://github.com/quarkusdroneshop/quarkusdroneshop-homecustomer-ui.git \
-  --build-env=REACT_APP_GRAPHQL_ENDPOINT=https://<homeoffice-backend-route>/graphql
-
-oc expose svc/homeoffice-ui
-```
-
-> **注意**: `homeoffice-backend` の OpenShift Route には TLS edge termination が必要です。`http://` の UI から `https://` のバックエンドに接続する際、Route に TLS 設定がないと HTTP 503 になります。
+- `server.js` (Express) がビルドした画面を配信し、`/graphql` を `homeoffice-backend` へ転送します。
+- `/q/health` と `/q/metrics` を持ちます。
 
 ## 環境変数
 
-| 変数名 | 説明 |
-|---|---|
-| `REACT_APP_GRAPHQL_ENDPOINT` | homeoffice-backend の GraphQL エンドポイント URL |
+| 変数名 | 使う時点 | 内容 |
+|---|---|---|
+| `REACT_APP_GRAPHQL_ENDPOINT` | ビルド時 | 画面が呼ぶ GraphQL の URL。`/graphql` (相対パス) にします |
+| `GRAPHQL_BACKEND_URL` | 実行時 | `server.js` の転送先。既定は `http://homeoffice-backend:8080` |
+| `BACKEND_URL` | 開発サーバー | `npm run start:dev` の転送先。既定は `http://localhost:9090` |
+| `PORT` | 実行時 | 待ち受けるポート。既定は 8080 |
+
+## ローカル開発
+
+`homeoffice-backend` を `localhost:9090` で起動してから、次を実行します。画面は http://localhost:8080 です。
+
+```bash
+npm ci --legacy-peer-deps
+```
+
+```bash
+REACT_APP_GRAPHQL_ENDPOINT=/graphql npm run start:dev
+```
+
+## 確認
+
+型検査、lint、テストを続けて実行します。
+
+```bash
+npm run ci-checks
+```
+
+## ビルドとリリース
+
+- `Dockerfile` で画面をビルドし、`server.js` で配信するイメージを作ります。
+- リリースは Tekton の品質ゲートと ArgoCD で行います。手順は [argocd/README.md](argocd/README.md) と [pipeline/quarkusdroneshop-homecustomer-ui/README.md](pipeline/quarkusdroneshop-homecustomer-ui/README.md) を参照してください。
+- デプロイ先の定義は `deploy/` にあります。
 
 ## 参考
 
-- [quarkusdroneshop.github.io](https://quarkusdroneshop.github.io)
+- [quarkusdroneshop-documentation](https://github.com/quarkusdroneshop/quarkusdroneshop-documentation)
