@@ -12,13 +12,10 @@ import client from 'src/apolloclient';
 import { subscribeSystemAlerts } from '@app/utils/systemHealthStore';
 import '@app/app.css';
 
-const GET_INVENTORY = gql`
-  query InventoryHealthCheck {
-    inventoryLevels {
-      itemName
-      remaining
-      capacity
-    }
+// バックエンドが応答するかだけを見る
+const PING_BACKEND = gql`
+  query BackendPing {
+    __typename
   }
 `;
 
@@ -37,29 +34,22 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
     alertMessages: [],
   });
 
-  // 30 秒ごとに、在庫の残りとバックエンドの応答を確認する
+  // 30 秒ごとに、バックエンドの応答を確認する
   React.useEffect(() => {
     const poll = () => {
-      const msgs: string[] = [];
-      let sysAlert = false;
+      let msgs: string[] = [];
 
       client
-        .query({ query: GET_INVENTORY, fetchPolicy: 'no-cache' })
+        .query({ query: PING_BACKEND, fetchPolicy: 'no-cache' })
         .then(res => {
-          const levels = res?.data?.inventoryLevels ?? [];
-          const critical = levels.filter((i: any) => i.capacity > 0 && (i.remaining / i.capacity) < 0.1);
-          if (critical.length > 0) {
-            sysAlert = true;
-            msgs.push(`Low inventory: ${critical.map((i: any) => i.itemName).join(', ')}`);
-          }
+          if (!res?.data) msgs = ['Backend unreachable'];
         })
         .catch(() => {
-          sysAlert = true;
-          msgs.push('Backend unreachable');
+          msgs = ['Backend unreachable'];
         })
         .finally(() => {
           setNotifications(prev => ({
-            systemAlert: sysAlert,
+            systemAlert: msgs.length > 0,
             alertMessages: [...msgs, ...prev.alertMessages.filter(m => m.includes('Not fetched') || m.includes('commits'))],
           }));
         });
