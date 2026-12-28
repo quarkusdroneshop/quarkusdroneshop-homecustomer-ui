@@ -14,14 +14,14 @@ import {
   Label,
   Modal,
   ModalVariant,
-  Progress,
+  Progress, Switch,
 } from '@patternfly/react-core';
 import { Table, Thead, Tr, Th, Tbody, Td } from '@patternfly/react-table';
 import { gql } from '@apollo/client';
 import client from 'src/apolloclient';
 
 // Customer 360 データプロダクト (dataproduct-customer-360) の顧客プロファイル。
-// 個人情報を含むため、homeoffice-backend が氏名・会員ID を一部伏せた (masked) 状態で返す。
+// 個人情報を含むため、最初は homeoffice-backend が氏名・会員ID を一部伏せた (masked) 状態で表示する。画面の切替で解除できる。
 const GET_PURCHASES = gql`
   query CustomerPurchases($customerId: String!) {
     customerPurchases(customerId: $customerId) {
@@ -45,8 +45,8 @@ interface Purchase {
 }
 
 const GET_CUSTOMER_360 = gql`
-  query Customer360 {
-    customer360(masked: true) {
+  query Customer360($masked: Boolean!) {
+    customer360(masked: $masked) {
       customerId
       customerName
       loyaltyMemberId
@@ -70,6 +70,11 @@ interface CustomerProfile {
   updatedAt: number;
 }
 
+// 累計の注文がこの件数以上の顧客に、VIP マークを付ける
+const VIP_ORDERS = 5;
+const vipMark = (c: CustomerProfile) =>
+  c.totalOrders >= VIP_ORDERS ? <Label color="gold" isCompact style={{ marginLeft: 8 }}>VIP</Label> : null;
+
 type State = {
   customers: CustomerProfile[];
   loading: boolean;
@@ -79,6 +84,7 @@ type State = {
   selected: CustomerProfile | null;
   purchases: Purchase[] | null;
   purchasesError: string | null;
+  masked: boolean;
 };
 
 const fmt = (ms: number): string =>
@@ -89,7 +95,7 @@ export class Customer360 extends React.Component<{}, State> {
 
   constructor(props: {}) {
     super(props);
-    this.state = { customers: [], loading: true, error: null, filter: '', fetchedAt: null, selected: null, purchases: null, purchasesError: null };
+    this.state = { customers: [], loading: true, error: null, filter: '', fetchedAt: null, selected: null, purchases: null, purchasesError: null, masked: true };
     this.loadData = this.loadData.bind(this);
   }
 
@@ -102,10 +108,18 @@ export class Customer360 extends React.Component<{}, State> {
     if (this.intervalId !== null) clearInterval(this.intervalId);
   }
 
+  setMasked(masked: boolean) {
+    // 切り替え前の内容は残さない
+    this.setState({ masked, customers: [], loading: true, selected: null, purchases: null }, this.loadData);
+  }
+
   loadData() {
+    const { masked } = this.state;
     client
-      .query({ query: GET_CUSTOMER_360, fetchPolicy: 'no-cache' })
+      .query({ query: GET_CUSTOMER_360, variables: { masked }, fetchPolicy: 'no-cache' })
       .then((res) => {
+        // 切り替え前の問い合わせの結果が後から届いても、使わない
+        if (masked !== this.state.masked) return;
         const customers: CustomerProfile[] = res?.data?.customer360 ?? [];
         this.setState({ customers, loading: false, error: null, fetchedAt: Date.now() });
       })
@@ -265,7 +279,13 @@ export class Customer360 extends React.Component<{}, State> {
                   onChange={(v: string) => this.setState({ filter: v })}
                   style={{ maxWidth: 380 }}
                 />
-                <Label color="blue">マスク表示</Label>
+                <Switch
+                  id="mask-switch"
+                  label="マスク表示"
+                  labelOff="マスク解除中 (個人情報を表示)"
+                  isChecked={this.state.masked}
+                  onChange={(checked: boolean) => this.setMasked(checked)}
+                />
                 {fetchedAt && <span style={{ opacity: 0.7 }}>更新 {fmt(fetchedAt)} (10 秒ごと)</span>}
               </div>
               {loading ? (
@@ -291,7 +311,7 @@ export class Customer360 extends React.Component<{}, State> {
                     )}
                     {rows.map((c) => (
                       <Tr key={c.customerId} onClick={() => this.openCustomer(c)} style={{ cursor: 'pointer' }}>
-                        <Td dataLabel="顧客">{c.customerName}</Td>
+                        <Td dataLabel="顧客">{c.customerName}{vipMark(c)}</Td>
                         <Td dataLabel="会員ID">{c.loyaltyMemberId ?? '-'}</Td>
                         <Td dataLabel="直近の店舗">{c.lastLocation ?? '-'}</Td>
                         <Td dataLabel="最終注文ID"><code>{(c.lastOrderId ?? '-').slice(0, 8)}</code></Td>
@@ -313,6 +333,9 @@ export class Customer360 extends React.Component<{}, State> {
           isOpen={this.state.selected !== null}
           onClose={() => this.setState({ selected: null, purchases: null })}
         >
+          {this.state.selected && vipMark(this.state.selected) && (
+            <Text component="p">{vipMark(this.state.selected)} 累計 {this.state.selected.totalOrders} 件の注文があります</Text>
+          )}
           {this.state.selected && this.renderAnalysis()}
         </Modal>
       </React.Fragment>
