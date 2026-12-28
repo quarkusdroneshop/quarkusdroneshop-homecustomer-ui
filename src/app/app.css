@@ -195,3 +195,7 @@ svg tspan {
 .pf-c-modal-box .pf-c-card__title { color: #fff; }
 .pf-c-modal-box .pf-c-table { background: transparent; color: #e0e0e0; }
 .pf-c-modal-box .pf-c-table th, .pf-c-modal-box .pf-c-table td { color: #e0e0e0; border-color: #3c3f42; }
+
+/* 暗い背景の切替は、ラベルを明るい色にする */
+#mask-switch ~ .pf-c-switch__label,
+.pf-c-switch__input ~ .pf-c-switch__label { color: #e0e0e0; }
