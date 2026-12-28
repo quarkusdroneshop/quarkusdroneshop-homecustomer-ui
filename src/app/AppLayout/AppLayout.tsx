@@ -12,14 +12,6 @@ import client from 'src/apolloclient';
 import { subscribeSystemAlerts } from '@app/utils/systemHealthStore';
 import '@app/app.css';
 
-const GET_FAILED_ORDERS = gql`
-  query FailedOrdersCount {
-    failedOrders {
-      orderId
-    }
-  }
-`;
-
 const GET_INVENTORY = gql`
   query InventoryHealthCheck {
     inventoryLevels {
@@ -35,54 +27,41 @@ interface IAppLayout {
 }
 
 interface NotificationState {
-  dlqCount: number;
   systemAlert: boolean;
   alertMessages: string[];
 }
 
 const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
   const [notifications, setNotifications] = React.useState<NotificationState>({
-    dlqCount: 0,
     systemAlert: false,
     alertMessages: [],
   });
 
-  // Backend polling (every 30s): DLQ + inventory health
+  // 30 秒ごとに、在庫の残りとバックエンドの応答を確認する
   React.useEffect(() => {
     const poll = () => {
       const msgs: string[] = [];
-      let dlq = 0;
       let sysAlert = false;
 
       client
-        .query({ query: GET_FAILED_ORDERS, fetchPolicy: 'no-cache' })
+        .query({ query: GET_INVENTORY, fetchPolicy: 'no-cache' })
         .then(res => {
-          dlq = (res?.data?.failedOrders ?? []).length;
-          if (dlq > 0) msgs.push(`DLQ: ${dlq} failed order(s)`);
+          const levels = res?.data?.inventoryLevels ?? [];
+          const critical = levels.filter((i: any) => i.capacity > 0 && (i.remaining / i.capacity) < 0.1);
+          if (critical.length > 0) {
+            sysAlert = true;
+            msgs.push(`Low inventory: ${critical.map((i: any) => i.itemName).join(', ')}`);
+          }
         })
         .catch(() => {
           sysAlert = true;
           msgs.push('Backend unreachable');
         })
         .finally(() => {
-          client
-            .query({ query: GET_INVENTORY, fetchPolicy: 'no-cache' })
-            .then(res => {
-              const levels = res?.data?.inventoryLevels ?? [];
-              const critical = levels.filter((i: any) => i.capacity > 0 && (i.remaining / i.capacity) < 0.1);
-              if (critical.length > 0) {
-                sysAlert = true;
-                msgs.push(`Low inventory: ${critical.map((i: any) => i.itemName).join(', ')}`);
-              }
-            })
-            .catch(() => {})
-            .finally(() => {
-              setNotifications(prev => ({
-                dlqCount: dlq,
-                systemAlert: sysAlert,
-                alertMessages: [...msgs, ...prev.alertMessages.filter(m => m.includes('Not fetched') || m.includes('commits'))],
-              }));
-            });
+          setNotifications(prev => ({
+            systemAlert: sysAlert,
+            alertMessages: [...msgs, ...prev.alertMessages.filter(m => m.includes('Not fetched') || m.includes('commits'))],
+          }));
         });
     };
 
@@ -108,7 +87,7 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
     return unsubscribe;
   }, []);
 
-  const hasAlert = notifications.dlqCount > 0 || notifications.systemAlert;
+  const hasAlert = notifications.systemAlert;
   const tooltipMsg = notifications.alertMessages.length > 0
     ? notifications.alertMessages.join(' / ')
     : 'すべて正常';
@@ -150,7 +129,6 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
         {tabs.map((route) => (
           <NavLink key={route.path} exact to={route.path} className="shop-tab" activeClassName="current">
             {route.label}
-            {route.label === 'Support' && notifications.dlqCount > 0 && ` (${notifications.dlqCount})`}
           </NavLink>
         ))}
         <div className="shop-tools">{HeaderTools}</div>
