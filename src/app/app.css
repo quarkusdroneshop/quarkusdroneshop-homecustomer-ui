@@ -166,3 +166,32 @@ svg tspan {
 .pf-c-page__sidebar .pf-c-nav__subnav .pf-c-nav__link { font-size: 0.88rem; padding: 8px 14px; color: #b8bbbe; }
 .pf-c-page__sidebar .pf-c-nav__section-title, .pf-c-page__sidebar .pf-c-nav__toggle { color: #b8bbbe; }
 .pf-c-page__sidebar .pf-c-nav__item.pf-m-expanded > .pf-c-nav__link { color: #fff; }
+
+/* ---- 生産管理の担当者画面 (production-control の admin.css) に合わせた見た目 ---- */
+.shop { height: 100%; display: flex; flex-direction: column; background: #151515; color: #e0e0e0; }
+.shop-header { display: flex; align-items: center; gap: 24px; height: 64px; flex: none; padding: 0 24px; white-space: nowrap; overflow-x: auto; overflow-y: hidden; border-bottom: 1px solid #3c3f42; }
+.shop-brand { display: flex; align-items: center; gap: 10px; color: #fff; font-family: 'Red Hat Display', RedHatDisplay, sans-serif; font-weight: 700; font-size: 16px; text-decoration: none; }
+.shop-brand:hover { color: #fff; text-decoration: none; }
+.shop-tab { color: #a5a8ab; line-height: 61px; border-bottom: 3px solid transparent; text-decoration: none; }
+.shop-tab.current { color: #fff; border-bottom-color: #2b9af3; }
+.shop-tools { margin-left: auto; }
+.shop-main.pf-c-page__main { flex: 1; min-height: 0; overflow: auto; font-size: 14px; }
+.shop-main .shop-title.pf-c-page__main-section { padding-bottom: 0; }
+.shop-main .pf-c-page__main-section { padding: 24px; }
+.shop-main h1 { font-size: 28px !important; margin: 0; }
+.shop-main .pf-c-card { border: 0; border-radius: 4px; }
+.shop-main .pf-c-table th { font-size: 13px; white-space: nowrap; }
+.shop-main .pf-c-table thead th { position: sticky; top: 0; z-index: 1; background: #212427; }
+.shop-main .pf-c-table tr > * { border-bottom: 1px solid #3c3f42; }
+.shop-main .pf-c-table tbody tr:hover td { background: #2a2e32; }
+.shop-main .pf-c-label { background: transparent; border: 1px solid #3c3f42; border-radius: 30px; }
+.shop-main .pf-c-label__content { color: #e0e0e0; }
+.shop-main .pf-c-label__content::before { border: 0; }
+.shop-main .pf-c-form-control { border: 1px solid #3c3f42; border-bottom-color: #8a8d90; border-radius: 3px; }
+/* 顧客分析のポップアップも暗い配色にする */
+.pf-c-modal-box { --pf-global--Color--100: #e0e0e0; --pf-global--Color--200: #b8bbbe; --pf-global--BorderColor--100: #3c3f42; background: #212427; color: #e0e0e0; border: 1px solid #3c3f42; border-radius: 6px; }
+.pf-c-modal-box__title, .pf-c-modal-box h3 { color: #fff; }
+.pf-c-modal-box .pf-c-card { background: #151515; color: #e0e0e0; border: 1px solid #3c3f42; border-radius: 4px; }
+.pf-c-modal-box .pf-c-card__title { color: #fff; }
+.pf-c-modal-box .pf-c-table { background: transparent; color: #e0e0e0; }
+.pf-c-modal-box .pf-c-table th, .pf-c-modal-box .pf-c-table td { color: #e0e0e0; border-color: #3c3f42; }

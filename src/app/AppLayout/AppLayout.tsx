@@ -1,19 +1,7 @@
 import * as React from 'react';
-import { NavLink, useLocation, useHistory } from 'react-router-dom';
-import {
-  Nav,
-  NavList,
-  NavItem,
-  NavExpandable,
-  Page,
-  PageHeader,
-  PageSidebar,
-  SkipToContent,
-  Text,
-  PageHeaderTools,
-  Tooltip,
-} from '@patternfly/react-core';
-import { routes, IAppRoute, IAppRouteGroup } from '@app/routes';
+import { NavLink } from 'react-router-dom';
+import { SkipToContent, Tooltip } from '@patternfly/react-core';
+import { routes, IAppRoute } from '@app/routes';
 import logo from '@app/images/drone-16x16.png';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const packageJson: { version: string } = require('../../../package.json');
@@ -53,20 +41,11 @@ interface NotificationState {
 }
 
 const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
-  const [isNavOpen, setIsNavOpen] = React.useState(true);
-  const [isMobileView, setIsMobileView] = React.useState(true);
-  const [isNavOpenMobile, setIsNavOpenMobile] = React.useState(false);
   const [notifications, setNotifications] = React.useState<NotificationState>({
     dlqCount: 0,
     systemAlert: false,
     alertMessages: [],
   });
-
-  const onNavToggleMobile = () => setIsNavOpenMobile(!isNavOpenMobile);
-  const onNavToggle = () => setIsNavOpen(!isNavOpen);
-  const onPageResize = (props: { mobileView: boolean; windowSize: number }) => {
-    setIsMobileView(props.mobileView);
-  };
 
   // Backend polling (every 30s): DLQ + inventory health
   React.useEffect(() => {
@@ -134,23 +113,8 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
     ? notifications.alertMessages.join(' / ')
     : 'すべて正常';
 
-  function LogoImg() {
-    const history = useHistory();
-    return (
-      <div onClick={() => history.push('/')}>
-        <span className="menulogo">
-          <img src={logo} alt="Quarkus Droneshop Customer" />
-        </span>
-        <span className="menutitle">
-          <Text component="p">Quarkus Droneshop Customer</Text>
-        </span>
-      </div>
-    );
-  }
-
   // 通知アイコン + Release バージョン
   const HeaderTools = (
-    <PageHeaderTools>
       <div className="app-notification-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
         <Tooltip content={tooltipMsg} position="bottom">
           <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', cursor: 'default' }}>
@@ -170,89 +134,31 @@ const AppLayout: React.FunctionComponent<IAppLayout> = ({ children }) => {
         </Tooltip>
         <span>Release {packageJson.version}</span>
       </div>
-    </PageHeaderTools>
   );
 
-  const Header = (
-    <PageHeader
-      logo={<LogoImg />}
-      headerTools={HeaderTools}
-      showNavToggle
-      isNavOpen={isNavOpen}
-      onNavToggle={isMobileView ? onNavToggleMobile : onNavToggle}
-    />
-  );
-
-  const location = useLocation();
-
-  const renderNavItem = (route: IAppRoute, index: number) => (
-    <NavItem key={`${route.label}-${index}`} id={`${route.label}-${index}`}>
-      <NavLink exact to={route.path} activeClassName="pf-m-current">
-        {route.label}
-        {/* Support の DLQ バッジ */}
-        {route.label === 'Support' && notifications.dlqCount > 0 && (
-          <span style={{
-            marginLeft: '8px',
-            backgroundColor: '#c9190b',
-            color: '#fff',
-            borderRadius: '10px',
-            padding: '1px 7px',
-            fontSize: '11px',
-            fontWeight: 700,
-            verticalAlign: 'middle',
-          }}>
-            {notifications.dlqCount}
-          </span>
-        )}
-      </NavLink>
-    </NavItem>
-  );
-
-  const renderNavGroup = (group: IAppRouteGroup, groupIndex: number) => (
-    <NavExpandable
-      key={`${group.label}-${groupIndex}`}
-      id={`${group.label}-${groupIndex}`}
-      title={group.label}
-      isActive={group.routes.some((route) => route.path === location.pathname)}
-    >
-      {group.routes.map((route, idx) => route.label && renderNavItem(route, idx))}
-    </NavExpandable>
-  );
-
-  const Navigation = (
-    <Nav id="nav-primary-simple" theme="dark">
-      <NavList id="nav-list-simple">
-        {routes.map(
-          (route, idx) => route.label && (!route.routes ? renderNavItem(route, idx) : renderNavGroup(route, idx))
-        )}
-      </NavList>
-    </Nav>
-  );
-
-  const Sidebar = (
-    <PageSidebar
-      theme="dark"
-      nav={Navigation}
-      isNavOpen={isMobileView ? isNavOpenMobile : isNavOpen}
-    />
-  );
-
-  const PageSkipToContent = (
-    <SkipToContent href="#primary-app-container">
-      Skip to Content
-    </SkipToContent>
-  );
+  // 上部バーのタブ。左メニューは置かない (生産管理の担当者画面と同じ並び)
+  const tabs = routes.reduce<IAppRoute[]>((all, route) => all.concat(route.routes ?? [route]), []).filter((r) => r.label);
 
   return (
-    <Page
-      mainContainerId="primary-app-container"
-      header={Header}
-      sidebar={Sidebar}
-      onPageResize={onPageResize}
-      skipToContent={PageSkipToContent}
-    >
-      {children}
-    </Page>
+    <div className="shop">
+      <SkipToContent href="#primary-app-container">Skip to Content</SkipToContent>
+      <header className="shop-header">
+        <NavLink to="/" className="shop-brand">
+          <img src={logo} alt="" />
+          Quarkus Droneshop Customer
+        </NavLink>
+        {tabs.map((route) => (
+          <NavLink key={route.path} exact to={route.path} className="shop-tab" activeClassName="current">
+            {route.label}
+            {route.label === 'Support' && notifications.dlqCount > 0 && ` (${notifications.dlqCount})`}
+          </NavLink>
+        ))}
+        <div className="shop-tools">{HeaderTools}</div>
+      </header>
+      <main className="pf-c-page__main shop-main" id="primary-app-container" tabIndex={-1}>
+        {children}
+      </main>
+    </div>
   );
 };
 

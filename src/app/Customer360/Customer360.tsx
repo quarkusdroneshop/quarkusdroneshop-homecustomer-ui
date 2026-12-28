@@ -1,10 +1,8 @@
 import React from 'react';
 import {
   PageSection,
-  PageSectionVariants,
   TextContent,
   Text,
-  Divider,
   Card,
   CardBody,
   CardTitle,
@@ -223,15 +221,11 @@ export class Customer360 extends React.Component<{}, State> {
 
     return (
       <React.Fragment>
-        <PageSection variant={PageSectionVariants.light}>
+        <PageSection className="shop-title">
           <TextContent>
             <Text component="h1">Customer 360</Text>
-            <Text component="p">
-              Customer 360 データプロダクト (<code>dataproduct-customer-360</code>) の顧客プロファイルです。氏名と会員ID は一部伏せて表示します。
-            </Text>
           </TextContent>
         </PageSection>
-        <Divider />
         <PageSection>
           {error && <Alert variant="danger" isInline title="Customer 360 を取得できませんでした" style={{ marginBottom: 16 }}>{error}</Alert>}
           <Gallery hasGutter minWidths={{ default: '200px' }} style={{ marginBottom: 16 }}>
