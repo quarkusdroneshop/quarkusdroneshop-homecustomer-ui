@@ -232,10 +232,17 @@ spec:
             # ---- 前提の確認: 業務ロジックは quarkusdroneshop-homeoffice (homeoffice-backend) にある ----
             # homecustomer-ui は /graphql を homeoffice-backend へ転送するだけ。バックエンドが無いまま、
             # 動いている画面を消して作り直さないよう、クリーンアップの前に確認する
-            if ! oc get deployment homeoffice-backend -n quarkusdroneshop-demo >/dev/null 2>&1; then
-              echo "ERROR: homeoffice-backend がありません。先に quarkusdroneshop-homeoffice の Pipeline を実行してください"
-              exit 1
-            fi
+            # Pipeline は同時に起動されるので (ansible の cicd ステージ)、バックエンドが Sync されるまで最大 20 分待つ
+            END=$(( $(date +%s) + 1200 ))
+            until oc get deployment homeoffice-backend -n quarkusdroneshop-demo >/dev/null 2>&1 \
+              && oc get route homeoffice-backend -n quarkusdroneshop-demo >/dev/null 2>&1; do
+              if [ "$(date +%s)" -ge "$END" ]; then
+                echo "ERROR: 20 分たっても homeoffice-backend がありません。quarkusdroneshop-homeoffice の Pipeline を確認してください"
+                exit 1
+              fi
+              echo "homeoffice-backend を待っています..."
+              sleep 20
+            done
 
             # 本番扱いの homecustomer-ui (ArgoCD が管理) と、その ImageStream・Route は、消さない
             NS=quarkusdroneshop-demo
